@@ -1,0 +1,40 @@
+services:
+  broker:
+    image: apache/activemq-classic:6.1.5
+    container_name: amq-broker
+    ports:
+      - "61616:61616"   # OpenWire (C++ CMS publisher)
+      - "61613:61613"   # STOMP (python consumer)
+      - "8161:8161"     # web console (admin/admin)
+    # The stock image already enables both the OpenWire (61616) and
+    # STOMP (61613) transport connectors and runs with no broker-level
+    # authentication, so no custom activemq.xml is needed.
+
+  consumer:
+    build: ./consumer
+    container_name: amq-consumer
+    depends_on:
+      - broker
+    environment:
+      STOMP_HOST: broker
+      STOMP_PORT: "61613"
+      STOMP_USER: admin
+      STOMP_PASSWORD: admin
+      DEST: "/topic/test.topic"
+
+  publisher:
+    build: ./publisher
+    container_name: amq-publisher
+    depends_on:
+      - broker
+      - consumer
+    environment:
+      BROKER_URI: "tcp://broker:61616"
+      DEST: "test.topic"
+      # text | bytes  -- which CMS message type to publish.
+      # Set to "text" to match the real publisher (createTextMessage).
+      MSG_TYPE: "text"
+      # seconds between messages
+      PERIOD_SECONDS: "3"
+      # how long to wait for the broker before first attempt
+      STARTUP_DELAY: "12"
